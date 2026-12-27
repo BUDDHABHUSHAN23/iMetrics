@@ -76,16 +76,7 @@ struct Dashboard: View {
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
             let asymmetric = proxy.hasAsymmetricHorizontalInsets
-            let tentativeWidth = asymmetric || (!compactLandscape && proxy.size.height > 420)
-                ? proxy.size.width + insets.leading + insets.trailing
-                : proxy.size.width
-            let baseWide = (tentativeWidth >= 600 || (compactLandscape && tentativeWidth >= 540)) && !type.isAccessibilitySize
-            let expanded = proxy.expandsHorizontally(wide: baseWide, compactLandscape: compactLandscape)
-            // The Duo status cluster or corner camera occupies one side corner; below it the full canvas is available.
-            let fullWidth = expanded ? proxy.size.width + insets.leading + insets.trailing : proxy.size.width
-            let layout = PilotLayout(width: fullWidth, height: proxy.size.height, type: type,
-                                     divisionGap: proxy.centerDivisionGap(fullWidth: fullWidth),
-                                     compactLandscape: compactLandscape)
+            let (layout, expanded) = proxy.pilotLayout(type: type, compactLandscape: compactLandscape)
             let wide = layout.wide
             let compact = layout.compactHeight && (asymmetric || compactLandscape)
             let slim = compactLandscape
@@ -97,19 +88,10 @@ struct Dashboard: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: slim ? 12 : wide ? 26 : compact ? 14 : 16) {
                     VStack(alignment: .leading, spacing: slim ? 8 : wide ? 20 : compact ? 10 : 12) {
-                        if duoLandscapeTopLeftCamera {
-                            // Keep only BrandHeader clear of the top-left camera dot; hero & CTA use full width below.
+                        if wide && slim && asymmetric {
                             BrandHeader(action: settings)
-                                .padding(.leading, max(insets.leading - margin, 0))
-                                .padding(.top, 4)
-                            HStack(spacing: layout.gap) {
-                                heroText(slim: true)
-                                newInspectionButton(wide: true, compact: true)
-                                    .frame(maxWidth: 230)
-                            }
-                        } else if slim && asymmetric {
-                            // LandscapeRight places the camera at the bottom-right; full top header is unobstructed.
-                            BrandHeader(action: settings)
+                                .padding(.leading, duoLandscapeTopLeftCamera ? max(insets.leading - margin, 0) : 0)
+                                .padding(.top, duoLandscapeTopLeftCamera ? 4 : 0)
                             HStack(spacing: layout.gap) {
                                 heroText(slim: true)
                                 newInspectionButton(wide: true, compact: true)
@@ -220,7 +202,7 @@ struct Dashboard: View {
     }
 
     private func plan(_ scope: Scope, _ art: Sketch.Subject, _ color: Color, compact: Bool, wide: Bool, slim: Bool) -> some View {
-        let detail = scope == .quick ? "Core checks & guidance" : "Adds rotation & more guides"
+        let detail = scope == .quick ? "Core checks & guidance" : "Adds pinch, rotation & more guides"
         return tile(scope == .quick ? "Quick inspection" : "Full inspection", detail, art, color, compact: compact, wide: wide, slim: slim) {
             model.scope = scope
             model.newInspection()
@@ -254,6 +236,8 @@ struct Dashboard: View {
             .background(color)
             .clipShape(RoundedRectangle(cornerRadius: slim ? 24 : compact ? 28 : 34))
         }.buttonStyle(.plain).multilineTextAlignment(.leading)
+            .accessibilityLabel(title)
+            .accessibilityValue(detail)
     }
 }
 

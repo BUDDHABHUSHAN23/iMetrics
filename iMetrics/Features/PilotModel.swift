@@ -36,6 +36,8 @@ final class PilotModel: ObservableObject {
     @Published var busy = true
     @Published var error: String?
     @Published var running = false
+    private(set) var retryGaps = Set<Int>()
+    @Published private(set) var pinch = PinchObservation()
     @Published var cells = Set<Int>()
     @Published var seconds = 90
     @Published var scope = Scope.quick
@@ -245,7 +247,8 @@ final class PilotModel: ObservableObject {
         guard !running, !busy, sameEnvironment, var next = session else { return }
         guard !hot else { stopForThermalState(); return }
         guard next.recordPattern(pattern, response: response, at: Date()) else { return }
-        commit(next, page: .results)
+        // Keep the inspection grid in place while reviewing successive colors or screens.
+        commit(next, page: response.outcome == .warning ? .results : page)
     }
 
     func saveObservation(_ id: String, answer: String? = nil, value: Int? = nil, guided: Bool = false) -> Bool {
@@ -273,6 +276,8 @@ final class PilotModel: ObservableObject {
     }
 
     private func beginCapture() {
+        pinch = PinchObservation()
+        retryGaps = session?.retryGaps(for: session?.pendingScreen) ?? []
         start = .now
         seconds = 90
         running = true
@@ -285,6 +290,12 @@ final class PilotModel: ObservableObject {
                 else if seconds == 0 { finish(.timedOut) }
             }
         }
+    }
+
+    func observePinch(_ observation: PinchObservation) {
+        guard running, session?.scope == .full, !hot, let start,
+              start.duration(to: .now) < .seconds(90) else { return }
+        pinch = observation
     }
 
     func sample(_ visited: Set<Int>) {
@@ -309,7 +320,7 @@ final class PilotModel: ObservableObject {
         running = false
         let ms = start.map { Int($0.duration(to: .now) / .milliseconds(1)) }
         start = nil
-        next.finish(cells: cells, reason: reason, durationMS: ms, at: Date(), source: source)
+        next.finish(cells: cells, reason: reason, durationMS: ms, at: Date(), source: source, pinch: pinch)
         commit(next, page: .results)
     }
 }

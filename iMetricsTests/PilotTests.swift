@@ -99,6 +99,70 @@ final class PilotTests: XCTestCase {
         XCTAssertTrue(pdf.string?.contains("HO-06") == true)
     }
 
+    func testPinchNeedsConcurrentContactsAndBothReleases() {
+        var tracker = PinchTracker<Int>()
+        let bounds = CGRect(x: 0, y: 0, width: 300, height: 300)
+        let left = CGPoint(x: 30, y: 60), right = CGPoint(x: 230, y: 60)
+        for id in 1...2 {
+            tracker.update([id: left], ending: false, in: bounds)
+            tracker.update([id: left], ending: true, in: bounds)
+        }
+        XCTAssertEqual(tracker.observation, PinchObservation(peak: 1))
+        tracker.update([1: left, 2: right], ending: false, in: bounds)
+        tracker.update([2: CGPoint(x: 120, y: 60)], ending: false, in: bounds)
+        tracker.update([1: left], ending: true, in: bounds)
+        XCTAssertEqual(tracker.observation, PinchObservation(peak: 2))
+        tracker.update([2: CGPoint(x: 120, y: 60)], ending: true, in: bounds)
+        XCTAssertTrue(tracker.observation.releasedPinch)
+    }
+
+    func testPinchRejectsReplacementAndOutOfBounds() {
+        let bounds = CGRect(x: 0, y: 0, width: 300, height: 300)
+        let left = CGPoint(x: 30, y: 60), right = CGPoint(x: 230, y: 60)
+        let near = CGPoint(x: 120, y: 60)
+        for replacement in [true, false] {
+            var tracker = PinchTracker<Int>()
+            tracker.update([1: left, 2: right], ending: false, in: bounds)
+            tracker.update([2: near], ending: false, in: bounds)
+            tracker.update([1: left], ending: true, in: bounds)
+            if replacement {
+                tracker.update([3: left], ending: false, in: bounds)
+                tracker.update([3: left], ending: true, in: bounds)
+            } else {
+                tracker.update([2: CGPoint(x: -1, y: 60)], ending: false, in: bounds)
+            }
+            tracker.update([2: near], ending: true, in: bounds)
+            XCTAssertFalse(tracker.observation.releasedPinch)
+        }
+    }
+
+    func testRetryGapsStayOnSelectedDisplay() {
+        var session = pilot()
+        session.pending = Date()
+        session.pendingScreen = .outer
+        session.finish(cells: TouchGrid.cells.subtracting([0, 111]), reason: .timedOut, durationMS: 90000, at: Date())
+        XCTAssertEqual(session.retryGaps(for: .outer), [0, 111])
+        XCTAssertTrue(session.retryGaps(for: .inner).isEmpty)
+        XCTAssertTrue(session.retryGaps(for: nil).isEmpty)
+        session.pending = Date()
+        session.pendingScreen = .inner
+        session.finish(cells: TouchGrid.cells, reason: nil, durationMS: 5000, at: Date())
+        XCTAssertTrue(session.retryGaps(for: .inner).isEmpty)
+        XCTAssertEqual(session.retryGaps(for: .outer), [0, 111])
+    }
+
+    func testRetryNeverInheritsSamples() {
+        var session = pilot()
+        for cells: Set<Int> in [[1], [], [2]] {
+            session.pending = Date()
+            session.finish(cells: cells, reason: .interrupted, durationMS: 500, at: Date())
+            if cells.isEmpty { XCTAssertEqual(session.retryGaps(for: nil), TouchGrid.cells.subtracting([1])) }
+        }
+        XCTAssertEqual(session.records.last?.cells, [2])
+        XCTAssertEqual(session.retryGaps(for: nil), TouchGrid.cells.subtracting([2]))
+        XCTAssertEqual(session.records.last?.attempt.outcome, .unverified(.interrupted))
+    }
+
     func testRecoveryAndDeletion() async throws {
         let store = InspectionStore(url: URL.temporaryDirectory.appending(path: UUID().uuidString))
         var session = Inspection(id: UUID(), created: Date(), scope: .quick, secondPhone: false,

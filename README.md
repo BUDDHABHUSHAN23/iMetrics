@@ -22,6 +22,10 @@ Read the [SRS](iMetrics_Software_Requirements_Specification.md) and [initial rep
 
 The development pilot uses original line illustrations and a pastel layout inspired by [Bogdan Nikitin’s mobile design for Nixtio](https://dribbble.com/shots/24175254-Mental-Health-Mobile-App). The dots show evaluated checks in the selected scope. A filled dot can represent a warning, failure or pass.
 
+| Duo landscape · Resume an inspection | Duo landscape · Choose a check |
+|---|---|
+| ![Active plan and coverage](Docs/Preview/DuoLandscapeLeftActiveHome.png) | ![Scrollable checks above the dock](Docs/Preview/DuoLandscapeGrid.png) |
+
 | Welcome | Safety details after scrolling |
 |---|---|
 | ![First launch](Docs/Preview/Welcome.png) | ![Final controls above dock](Docs/Preview/StopScrolled.png) |

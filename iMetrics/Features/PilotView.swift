@@ -40,7 +40,8 @@ struct PilotView: View {
                 screen(model.tab == .home ? .home : model.page)
             }
         }
-        .floatingPilotDock(fullWidth: asymmetricInsets || !compactLandscape, compactLandscape: compactLandscape) {
+        .floatingPilotDock(fullWidth: asymmetricInsets || !compactLandscape, compactLandscape: compactLandscape,
+                           reserveSpace: model.tab == .inspect && windowSize.height > 0 && windowSize.height < 740) {
             PilotDock(model: model)
         }
         .environment(\.pilotCompactLandscape, compactLandscape)
@@ -181,15 +182,39 @@ struct PilotView: View {
         .id(page)
     }
 
+    private var pinchHandler: ((PinchObservation) -> Void)? {
+        guard model.session?.scope == .full else { return nil }
+        return { observation in model.observePinch(observation) }
+    }
+
     private var runner: some View {
         VStack(spacing: 8) {
                 HStack {
-                    Text("Pilot · \(model.cells.count)/112 · \(model.seconds)s").monospacedDigit()
+                    Text("\(model.cells.count)/\(TouchGrid.cells.count) · \(model.seconds)s").monospacedDigit()
                     Spacer()
                     Button("Pause") { model.finish(.interrupted) }.frame(minWidth: 60, minHeight: 44)
                 }
-                TouchCanvas(sample: model.sample, interrupt: { model.finish(.interrupted) })
+                Text(model.retryGaps.isEmpty ? "Slide your finger over every square." :
+                     "Dots mark previous gaps. Trace every square again.")
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                if model.session?.scope == .full {
+                    ZStack {
+                        Text("Pinch with two fingers and lift both · Peak contacts: \(model.pinch.peak)")
+                            .opacity(model.pinch.releasedPinch ? 0 : 1)
+                            .accessibilityHidden(model.pinch.releasedPinch)
+                        Text("Pinch recorded · Peak contacts: \(model.pinch.peak)")
+                            .opacity(model.pinch.releasedPinch ? 1 : 0)
+                            .accessibilityHidden(!model.pinch.releasedPinch)
+                    }
+                    .font(.footnote.monospacedDigit())
+                    .multilineTextAlignment(.center)
+                }
+                TouchCanvas(retryGaps: model.retryGaps,
+                            onPinch: pinchHandler,
+                            sample: model.sample, interrupt: { model.finish(.interrupted) })
                     .accessibilityLabel("Touch grid. Trace every outlined cell.")
+                    .accessibilityValue("\(TouchGrid.cells.count - model.cells.count) squares remaining")
                 Button("Stop for safety", role: .destructive) { model.finish(.unavailable, source: .buyer) }
                     .frame(minHeight: 44)
             }

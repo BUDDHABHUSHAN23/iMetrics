@@ -142,6 +142,21 @@ final class iMetricsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Inner (user selected) · Interrupted")).firstMatch.waitForExistence(timeout: 6))
     }
 
+    func testLandscapeAccessibilityEntry() throws {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchEnvironment["IMETRICS_UI_TEST"] = UUID().uuidString
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        let entries = app.buttons.matching(identifier: "New inspection")
+        XCTAssertTrue(entries.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(entries.count, 1)
+        capture("AccessibleLandscapeHome", app)
+        entries.firstMatch.tap()
+        XCTAssertTrue(app.buttons["I have permission"].waitForExistence(timeout: 8))
+    }
+
     func testDuoLandscapeActiveHome() throws {
         try XCTSkipUnless(duo)
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -344,7 +359,7 @@ final class iMetricsUITests: XCTestCase {
     }
 
     private func capture(_ name: String, _ app: XCUIApplication) {
-        let image = XCTAttachment(screenshot: app.screenshot())
+        let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         image.name = name
         image.lifetime = .keepAlways
         add(image)
@@ -396,6 +411,41 @@ final class iMetricsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Simulator · Preview only"].waitForExistence(timeout: 6))
         XCTAssertFalse(app.buttons["Save development PDF"].exists)
         tap("Done", app)
+    }
+
+    func testFullTouchSingleContact() {
+        let app = XCUIApplication()
+        app.launchEnvironment["IMETRICS_UI_TEST"] = UUID().uuidString
+        app.launch()
+        tap("Full inspection", app)
+        tap("I have permission", app)
+        tap("No danger observed", app)
+        openScreenCheck("Start touch check", app)
+        let prompt = "Pinch with two fingers and lift both · Peak contacts: "
+        XCTAssertTrue(app.staticTexts[prompt + "0"].waitForExistence(timeout: 6))
+        let point = app.coordinate(withNormalizedOffset: CGVector(dx: 0.54, dy: 0.51))
+        point.tap()
+        point.tap()
+        XCTAssertTrue(app.staticTexts[prompt + "1"].waitForExistence(timeout: 6))
+        tap("Pause", app)
+        let summary = NSPredicate(format: "label CONTAINS %@", "Unverified · Peak contacts: 1 · Pinch and release unconfirmed")
+        XCTAssertTrue(app.staticTexts.matching(summary).firstMatch.waitForExistence(timeout: 6))
+    }
+
+    func testTouchRetryStartsEmpty() {
+        let app = startPilot()
+        tap("No danger observed", app)
+        openScreenCheck("Start touch check", app)
+        XCTAssertTrue(app.staticTexts["Slide your finger over every square."].waitForExistence(timeout: 6))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.54, dy: 0.51)).tap()
+        tap("Pause", app)
+        openScreenCheck(duo ? "Touch check" : "Retry touch check", app)
+        XCTAssertTrue(app.staticTexts["Dots mark previous gaps. Trace every square again."].waitForExistence(timeout: 6))
+        tap("Pause", app)
+        let prefix = duo ? "Outer (user selected) · " : ""
+        for count in [0, 1] {
+            XCTAssertTrue(app.staticTexts[prefix + "Interrupted · \(count)/112 cells · Unverified"].waitForExistence(timeout: 6))
+        }
     }
 
     func testResumePilot() {
