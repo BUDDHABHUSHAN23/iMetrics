@@ -4,6 +4,20 @@ import XCTest
 @testable import iMetrics
 
 final class VoiceTests: XCTestCase {
+    func testSpeakerPatternHasThreeBoundedPulses() throws {
+        let buffer = try XCTUnwrap(VoiceCapture.speakerPattern())
+        let channel = try XCTUnwrap(buffer.floatChannelData?[0])
+        XCTAssertEqual(buffer.format.sampleRate, 48000)
+        XCTAssertEqual(buffer.frameLength, 72000)
+        for start in [0, 24000, 48000] {
+            let pulse = UnsafeBufferPointer(start: channel + start, count: 12000)
+            let gap = UnsafeBufferPointer(start: channel + start + 12000, count: 12000)
+            XCTAssertTrue(pulse.contains { abs($0) > 0.15 })
+            XCTAssertTrue(pulse.allSatisfy { abs($0) <= 0.2 })
+            XCTAssertTrue(gap.allSatisfy { $0 == 0 })
+        }
+    }
+
     func testBuiltInRouteOnly() {
         XCTAssertTrue(VoiceCapture.validRoute(inputs: [.builtInMic], outputs: [.builtInSpeaker]))
         XCTAssertFalse(VoiceCapture.validRoute(inputs: [.headsetMic], outputs: [.builtInSpeaker]))

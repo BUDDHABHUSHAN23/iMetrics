@@ -43,6 +43,17 @@ final class FoundationTests: XCTestCase {
         }
     }
 
+    func testPartialNetworkEvidenceCannotClearCriticalChecks() {
+        XCTAssertEqual(report([attempt("NW-03", .unverified(.timedOut), .app)]).outcomes["NW-03"], .unverified(.timedOut))
+        XCTAssertEqual(report([attempt("NW-05", .unverified(.skipped))]).outcomes["NW-05"], .unverified(.skipped))
+        XCTAssertEqual(report([attempt("AU-02", .warning, .buyer, .investigate)]).outcomes["AU-02"], .warning)
+        for (id, source) in [("NW-03", Source.app), ("NW-05", .buyer), ("AU-02", .buyer)] {
+            let attempts = complete.filter { $0.testID != id } + [attempt(id, .pass, source)]
+            XCTAssertEqual(report(attempts).verdict, .pause)
+            XCTAssertNotEqual(report(attempts).outcomes[id], .pass)
+        }
+    }
+
     func testPriorityAndHistory() throws {
         let blocked = complete + [attempt("HO-03", .fail)]
         XCTAssertEqual(report(blocked).verdict, .doNotProceed)

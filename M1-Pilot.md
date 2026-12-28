@@ -13,19 +13,30 @@ The pilot is available only in Debug on iPhone. No validated adapter has shipped
 | FR-05/06, QA-10/11 | The risk projection receives unverified DS-06 attempts, including complete grids. Safety stops override the ordinary pause verdict. PilotPDF renders the fixed snapshot in memory, marks each page as development-only and permits a reviewed Save to Files copy only for a consented device pilot on a physical phone. Simulator previews stay in-app. The iPad viewer marks imported PDFs unverified. The view lists attempt history and scope. |
 | §20 | PilotTests exercise grid edges, recovery, deletion, unverified full coverage and PDF pagination. Simulator UI tests use isolated temporary stores. No UI test supplies a diagnostic pass. |
 
+## Connectivity and returning from Settings
+
+NW-01 and NW-03 use the Network framework to observe the current route without reading SSIDs, carrier information or account identifiers. A path change invalidates the pending request. Wi-Fi requires the trusted network selection in setup. Both checks remain unverified.
+
+For a controlled physical-device test only, set the Debug scheme environment variable `IMETRICS_CONNECTIVITY_URL` to an operator-controlled HTTPS endpoint that returns HTTP 204 for HEAD. Use a public test path without identifiers, credentials, query, fragment or redirects. The app has no default endpoint. Only an explicit tap sends a request. The ephemeral session has an eight-second resource timeout. Wi-Fi checks disallow cellular fallback. Route observations do not prove which radio transmitted every packet.
+
+Verify changing Settings during a request, returning through the app switcher, weak connectivity, airplane mode, server timeout, redirects, chargeable cellular data and cancellation. Confirm that the server receives no inspection data. Verify opt-in disclosure and retention before enabling a service in distribution.
+
 ## Native readings in Debug
 
 After permission and safety preflight, open Motion sensors. Quick offers the accelerometer. Full also offers the gyroscope. [Core Motion](https://developer.apple.com/documentation/coremotion/cmmotionmanager) provides one raw stream at a time with a requested rate of 40 Hz for five seconds. The first 1.5 seconds establish a baseline. Movement is measured after two seconds. Sample rate uses unique sensor timestamps. Missing, slow, nonfinite or interrupted data cannot confirm a result. All retry thresholds are provisional.
+
+Battery & device includes CT-04 and BT-07 in Debug on physical phones. For CT-04, compare two requested UIKit impacts 450 ms apart with the buyer’s observation. Check unavailable support, interruptions and abnormal rattling. For BT-07, test an unplugged baseline, charging, full, unknown state, timeout, cancellation and backgrounding. Confirm monitoring returns to its prior setting. The buyer identifies the cable since the battery state alone cannot establish the power source. Neither path grants a hardware pass.
 
 Read device status samples UIDevice charge and power state, restores the previous monitoring setting, reads ProcessInfo thermal state and checks Core Haptics support. Unknown charge stays unknown. No haptic output or battery health measurement is implied. Both tools are ephemeral experiments, excluded from report counts and risk decisions.
 
 On an authorized physical phone, compare still and tilted captures in each mode. Verify cancel, background, dismissal, thermal stop and user safety stop release the stream. Check unplugged and charging states against iOS and confirm monitoring is restored. Record model, OS, achieved rate and any interruptions before considering report integration. Bluetooth and NFC adapters still require implementation and physical QA.
 
-### CA-01, CA-04 and AU-04 development checks
+### Camera and audio development checks
 
 Open Device checks after consent and preflight on an authorized iPhone. The first request for a capability can show a system prompt. Start capture explicitly once permission is granted. Declining access leaves other checks available.
 
-- Camera selects a physical wide-angle device by position. Compare near and far objects on the rear camera or review a front photo. Confirm that only the far review offers a clear rear response, that interrupted shots are discarded and that the camera indicator turns off after cancellation, timeout or backgrounding. Test permission denial, restrictions, a missing device, orientation and focus on real devices. Ultra-wide, telephoto and video checks remain outstanding.
+- Camera uses AVFoundation to select a physical device by position and lens. Check Ultra Wide in both plans and Telephoto in Full. Verify that a missing lens stays out of the picker, switching lenses discards the old photo and no digital crop is labeled as physical Telephoto. Compare near and far objects on the rear camera or review a front photo. Confirm that only the far review offers a clear rear response, that interrupted shots are discarded and that the camera indicator turns off after cancellation, timeout or backgrounding. Test permission denial, restrictions, a missing device, orientation and focus on real devices. The 2× crop alternative and video checks remain outstanding.
+- Speaker (AU-01) uses three identical 250 ms, 500 Hz pulses separated by silence. Verify the built-in output route before and after playback. Test interruption, cancellation, route changes, muted volume and microphone denial. Digital amplitude does not establish acoustic loudness. Only the buyer observation is saved.
 - Mic & speaker uses a four-second mono buffer in memory. Stay quiet for the first second, then speak a short non-private phrase. A provisional level comparison rejects incomplete, silent, nonfinite or flat input. Listen back at comfortable volume before recording an observation. Verify route changes, interruption, cancellation and permission denial on hardware. A combined observation cannot isolate a microphone fault or clear the standalone speaker criterion AU-01.
 - Only a chosen answer enters the guided record. A clear response remains unverified. A quality concern requests investigation. Neither check can produce a hardware pass. Simulator does not initiate capture or record these observations. There is no saved media.
 
@@ -41,9 +52,12 @@ The walkthrough uses the selected plan and the latest saved response per check. 
 
 | Scope | Available observations |
 |---|---|
-| Quick and Full | ID-01–09, PH-01–04, PH-06–07, BT-02, BT-05, NW-04 and eligible CT-02 |
-| Full additions | ID-10, PH-05, PH-08, BT-03, ST-05 and eligible DS-04 and CT-03 |
-| Both display exercises | DS-01 solid colors and DS-06 inset touch grid |
+| Quick and Full | ID-01–09, PH-01–04, PH-06–07, BT-02, BT-05, NW-04 and eligible DS-03, DS-08, CT-01 and CT-02 |
+| Full additions | ID-10, PH-05, PH-08, BT-03, ST-05 and eligible DS-02, DS-04 and CT-03 |
+| Second phone selected on physical iPhone | AU-02, SN-05 and NW-05 in both plans, plus AU-03 in Full |
+| Display exercises | DS-01 solid colors and DS-06 inset touch grid, plus DS-07 pinch in Full |
+
+CT-01 records side and individual volume button responses, plus Home on registered models with that button. NW-05 records incoming and outgoing calls and SMS separately. Leave untested items unchecked. The app stores only predefined choices. Confirm that a partial response stays unverified, a reported concern prompts review, and a retry retains the original answers. Calls and messages require both owners’ consent and manual action outside the app.
 
 Registry v3 covers 16 models including [iPhone Duo](https://support.apple.com/en-us/148588). The phone icon opens a comparison sheet using [Apple specifications](https://support.apple.com/en-us/108044) linked per model and [DeviceKit identifiers](https://github.com/devicekit/DeviceKit/blob/master/Source/Device.generated.swift). Comparing models leaves the inspection unchanged. A conflicting model or unlisted storage option prompts review.
 
@@ -98,3 +112,9 @@ xcodebuild -scheme iMetrics -destination 'platform=iOS Simulator,name=iPhone 17e
 ```
 
 The two legacy brightness tests and one haptic test require hardware. Some legacy view construction tests access SwiftUI state outside a mounted view and emit warnings. They are initialization checks only. Use the UI tests for pilot interactions.
+
+## Buyer handover pilot
+
+Open **Handover guide** below the plan review in a buying session. The guide requires current consent and is withheld for safety stops, purchase blockers, identity mismatch or refused ownership evidence. It remains a planning aid. It cannot clear unresolved checks.
+
+The last PDF page is a blank manual worksheet covering HO-01 through HO-06 and BI-03. Keep the buyer’s copy outside the phone. Before a real transfer, verify that the recipient can open the file independently. No erase, sign-out, credential collection, device linking or post-reset confirmation is performed by the app. The simulator remains preview-only.

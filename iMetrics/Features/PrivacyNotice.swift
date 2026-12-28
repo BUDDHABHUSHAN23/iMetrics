@@ -17,6 +17,7 @@ struct PrivacyNotice: View {
                     Text("Keep personal names, receipts, serial numbers, IMEIs and passwords out of your entries. The app remembers whether you finished the welcome tour.")
                 }
                 Section("Optional checks") {
+                    Text("Connectivity checks observe the current network route. If a test server is configured, you can request a separate internet check. The displayed server receives your IP address. No inspection data is attached.")
                     Text("The microphone check holds up to four seconds of audio in memory for playback. Leaving the check discards the recording. Only the response and time are retained.")
                     Text("Camera checks use temporary photos of objects. Photos are discarded after review. Only your answer and the time of the check are recorded.")
                     Text("Motion and device status previews do not save readings to your report. iOS handles authentication. iMetrics receives the result and never receives a face image, fingerprint or passcode from authentication.")

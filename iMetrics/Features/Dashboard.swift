@@ -39,12 +39,7 @@ struct PilotDock: View {
         let selected = model.tab == tab
         return Button {
             guard !selected else { return }
-            if tab == .inspect && model.session == nil {
-                model.newInspection()
-            } else {
-                model.page = tab == .inspect ? .overview : .home
-                model.tab = tab
-            }
+            model.switchTab(tab)
         } label: {
             Image(systemName: icon)
                 .font((compactLandscape ? Font.body : Font.title3).weight(.medium))
@@ -82,8 +77,6 @@ struct Dashboard: View {
             let slim = compactLandscape
             let duoLandscapeTopLeftCamera = slim && asymmetric && insets.leading > insets.trailing
             let margin: CGFloat = wide ? (slim ? 18 : 28) : 22
-            let gap: CGFloat = wide ? layout.gap : 8
-            let columns = layout.columns
 
             ScrollView {
                 VStack(alignment: .leading, spacing: slim ? 12 : wide ? 26 : compact ? 14 : 16) {
@@ -126,26 +119,40 @@ struct Dashboard: View {
                     .padding(.bottom, slim ? 10 : wide ? 28 : compact ? 14 : 16)
                     .background(Theme.peach, in: UnevenRoundedRectangle(bottomLeadingRadius: slim ? 26 : 38, bottomTrailingRadius: slim ? 26 : 38))
 
-                    VStack(spacing: slim ? 10 : wide ? 20 : compact ? 10 : 14) {
-                        HStack {
-                            Text("Choose your plan").font(slim ? .headline : wide ? .title3.bold() : .headline)
-                            Spacer()
-                            Text("iOS " + UIDevice.current.systemVersion).font(.subheadline).foregroundStyle(Theme.muted)
+                    VStack(alignment: .leading, spacing: 14) {
+                        if !slim {
+                            Text("What you’ll check").font(.title3.bold())
+                            VStack(alignment: .leading, spacing: 10) {
+                                InstrumentRow(title: "The phone and the seller", symbol: "person.text.rectangle",
+                                              detail: "Compare the listing and check ownership.")
+                                Divider()
+                                InstrumentRow(title: "Screen, cameras and battery", symbol: "iphone",
+                                              detail: "Try the hardware with guided checks.")
+                                Divider()
+                                InstrumentRow(title: "What still needs attention", symbol: "doc.text.magnifyingglass",
+                                              detail: "Review concerns before you pay.")
+                            }.panel()
                         }
-                        .padding(.horizontal, margin)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap, alignment: .top), count: columns), spacing: gap) {
-                            plan(.quick, .quick, Theme.lilac, compact: compact, wide: wide, slim: slim)
-                            plan(.full, .full, Theme.yellow, compact: compact, wide: wide, slim: slim)
-                            tile("Safety guide", "Before testing", .safe, Theme.mint, compact: compact, wide: wide, slim: slim) { safetyInfo = true }
-                            tile("My reports", model.library.history.isEmpty ? "No saved reports" : "\(model.library.history.count) saved", .archive, Theme.peach, compact: compact, wide: wide, slim: slim) {
-                                model.tab = .reports
-                            }
+                        layout.pair {
+                            Button { model.selectPlan(.full) } label: {
+                                InstrumentRow(title: "Full inspection", symbol: "magnifyingglass", detail: "20–30 min · More lenses and sensors", chevron: true)
+                            }.buttonStyle(.plain).panel(12)
+                            .accessibilityLabel("Full inspection")
+                            .accessibilityValue("20 to 30 minutes of active checks")
+                            Button { safetyInfo = true } label: {
+                                InstrumentRow(title: "Safety guide", symbol: "shield", chevron: true)
+                            }.buttonStyle(.plain).panel(12)
                         }
-                        .padding(.horizontal, wide ? margin : 8)
+                        if let last = model.library.history.first {
+                            Button { model.switchTab(.reports) } label: {
+                                InstrumentRow(title: "Latest report", symbol: "doc.text", detail: last.session.title, chevron: true)
+                            }.buttonStyle(.plain).panel()
+                        }
+                        Text("Times are estimates for active checks. Setup and handover take extra time.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
                     }
-                    Label("Sensor checks require a physical iPhone.", systemImage: "info.circle")
-                        .font(.footnote).foregroundStyle(Theme.muted)
-                        .padding(.horizontal, margin)
+                    .padding(.horizontal, margin)
+
                 }
                 .padding(.bottom, 20)
             }
@@ -172,73 +179,52 @@ struct Dashboard: View {
     }
 
     private func heroText(slim: Bool) -> some View {
-        VStack(alignment: .leading, spacing: slim ? 2 : 6) {
-            Text((Registry.profile(for: PilotModel.device.model)?.name ?? (PilotModel.device.simulator ? "Simulator" : "Unconfirmed model")) + " · Development only")
-                .font(slim ? .caption : .subheadline).foregroundStyle(Theme.muted)
-            let headline = slim
-                ? Text("Inspect this ") + Text("iPhone").bold() + Text(" today.")
-                : Text("Inspect this\n") + Text("iPhone").bold() + Text(" today.")
-            headline
-                .font(.system(slim ? .title2 : .largeTitle, design: .rounded, weight: .regular))
-                .tracking(slim ? -0.6 : -1.2)
-                .accessibilityLabel("Inspect this iPhone")
+        let device = Registry.profile(for: PilotModel.device.model)?.name ?? (PilotModel.device.simulator ? "Simulator" : "Unconfirmed model")
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(device + " · iOS " + UIDevice.current.systemVersion + " · Development only")
+                .font(.caption.weight(.medium)).foregroundStyle(Theme.muted)
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(model.hasSetupDraft ? "Pick up where you left off" : "Check before you buy")
+                        .font(.system(slim ? .title2 : .largeTitle, design: .rounded, weight: .bold))
+                        .tracking(-0.8).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(model.hasSetupDraft ? "Your setup is here while the app stays open." : "Find what to ask the seller and what to test on this iPhone.")
+                        .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }
+                if !slim && !type.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                    Sketch(subject: .full).frame(width: 104, height: 104).accessibilityHidden(true)
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func newInspectionButton(wide: Bool, compact: Bool) -> some View {
-        Button(action: model.newInspection) {
-            HStack {
-                Text("New inspection").font(.body.weight(.medium))
+        let title = model.hasSetupDraft ? "Continue setup" : "Start quick inspection"
+        return Button {
+            if model.hasSetupDraft { model.switchTab(.inspect) }
+            else { model.selectPlan(.quick) }
+        } label: {
+            HStack(spacing: 8) {
+                Text(title).font(.headline)
                 Spacer()
-                Image(systemName: "arrow.up.right").font(.title3)
+                if !model.hasSetupDraft && !wide && !type.isAccessibilitySize {
+                    Text("5–8 min").font(.subheadline.weight(.medium))
+                }
+                Image(systemName: "arrow.right")
             }
-            .padding(.horizontal, compact ? 18 : 22)
-            .frame(minHeight: compact ? 48 : wide ? 60 : 56)
-            .background(Theme.solid.opacity(0.075), in: Capsule())
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            .frame(minHeight: compact ? 48 : 56)
+            .foregroundStyle(Theme.inverse)
+            .background(Theme.solid, in: Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("New inspection")
+        .accessibilityLabel(title)
+        .accessibilityValue(model.hasSetupDraft ? "" : "5 to 8 minutes of active checks")
     }
 
-    private func plan(_ scope: Scope, _ art: Sketch.Subject, _ color: Color, compact: Bool, wide: Bool, slim: Bool) -> some View {
-        let detail = scope == .quick ? "Core checks & guidance" : "Adds pinch, rotation & more guides"
-        return tile(scope == .quick ? "Quick inspection" : "Full inspection", detail, art, color, compact: compact, wide: wide, slim: slim) {
-            model.scope = scope
-            model.newInspection()
-        }
-    }
-
-    private func tile(_ title: String, _ detail: String, _ subject: Sketch.Subject, _ color: Color,
-                      compact: Bool, wide: Bool, slim: Bool, perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
-            VStack(alignment: .leading, spacing: slim ? 2 : 4) {
-                Text(title).font(slim ? .subheadline.bold() : wide ? .title3.bold() : .headline).tracking(-0.4).fixedSize(horizontal: false, vertical: true)
-                Text(detail).font(slim ? .caption : wide ? .subheadline : .caption).foregroundStyle(Theme.solid.opacity(0.8))
-                    .frame(minHeight: type > .large ? nil : (slim ? 18 : compact ? 24 : 30), alignment: .topLeading)
-                    .fixedSize(horizontal: false, vertical: true)
-                if wide && !slim { Spacer(minLength: 10) }
-                HStack(alignment: .bottom, spacing: 0) {
-                    Sketch(subject: subject)
-                        .frame(maxWidth: slim ? 60 : wide ? 116 : compact ? 80 : 94)
-                        .frame(height: slim ? 60 : wide ? 116 : compact ? 80 : 94)
-                        .offset(x: -4, y: 1)
-                    Spacer(minLength: 0)
-                    Image(systemName: "arrow.up.right")
-                        .font((slim ? Font.caption : Font.body).weight(.medium))
-                        .frame(width: slim ? 30 : wide ? 40 : 36, height: slim ? 30 : wide ? 40 : 36)
-                        .background(Theme.solid.opacity(0.10), in: Circle())
-                        .padding(.bottom, slim ? 6 : compact ? 10 : 14)
-                }
-            }
-            .padding(.top, slim ? 12 : wide ? 22 : compact ? 14 : 18).padding(.horizontal, slim ? 14 : wide ? 20 : 16)
-            .frame(maxWidth: .infinity, minHeight: slim ? 108 : wide ? 236 : nil, alignment: .topLeading)
-            .background(color)
-            .clipShape(RoundedRectangle(cornerRadius: slim ? 24 : compact ? 28 : 34))
-        }.buttonStyle(.plain).multilineTextAlignment(.leading)
-            .accessibilityLabel(title)
-            .accessibilityValue(detail)
-    }
 }
 
 struct BrandHeader: View {

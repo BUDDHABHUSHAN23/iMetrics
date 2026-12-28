@@ -3,7 +3,7 @@ import SwiftUI
 
 @MainActor
 final class PilotModel: ObservableObject {
-    enum Page { case home, consent, safety, overview, results }
+    enum Page { case home, consent, safety, firstChecks, overview, results }
     @Published var page = Page.home
     enum Tab { case home, inspect, reports }
     @Published var tab = Tab.home
@@ -149,7 +149,52 @@ final class PilotModel: ObservableObject {
                                     build: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown",
                                     simulator: simulator, safetyStop: unsafe,
                                     consent: consent, preflight: preflight, deviceDetails: details)
-        commit(inspection, page: unsafe ? .results : .overview)
+        commit(inspection, page: Self.resumePage(for: inspection))
+    }
+
+    static func resumePage(for inspection: Inspection) -> Page {
+        if inspection.stopped || inspection.preflight?.identity == .mismatch ||
+            (inspection.preflight?.buying == true && inspection.preflight?.ownership == .refused) ||
+            inspection.snapshot(at: Date()).verdict == .doNotProceed { return .results }
+        guard inspection.consent?.version == 1, inspection.records.isEmpty, inspection.displayHistory.isEmpty,
+              !inspection.observations.contains(where: { $0.attempt.finding != nil }) else { return .overview }
+        let first = FirstChecks(inspection)
+        let ids = Set(first.questions.map(\.id))
+        return inspection.observations.allSatisfy { ids.contains($0.attempt.testID) } ? .firstChecks : .overview
+    }
+
+    var hasSetupDraft: Bool {
+        session == nil && (page == .consent || page == .safety)
+    }
+
+    func switchTab(_ destination: Tab) {
+        guard !busy, !running, error == nil else { return }
+        if destination == .inspect && page == .home {
+            if session == nil { newInspection(); return }
+            if let session { page = Self.resumePage(for: session) }
+        }
+        tab = destination
+    }
+
+    func selectPlan(_ plan: Scope) {
+        if hasSetupDraft && scope != plan {
+            consent = nil
+            page = .consent
+        }
+        scope = plan
+        switchTab(.inspect)
+    }
+
+    func discardSetup() {
+        guard hasSetupDraft else { return }
+        scope = .quick
+        consent = nil
+        details = DeviceDetails()
+        secondPhone = false
+        preflight = Preflight()
+        screen = nil
+        page = .home
+        tab = .home
     }
 
     func newInspection() {
@@ -186,7 +231,7 @@ final class PilotModel: ObservableObject {
     func deleteArchive(_ id: UUID) {
         var next = library
         next.history.removeAll { $0.id == id }
-        persist(next, page: .home)
+        persist(next, page: page)
     }
 
     func deleteAll() { persist(InspectionLibrary(), page: .home) }
@@ -254,10 +299,16 @@ final class PilotModel: ObservableObject {
     func saveObservation(_ id: String, answer: String? = nil, value: Int? = nil, guided: Bool = false) -> Bool {
         guard !busy, !running, active, sameEnvironment, var next = session,
               next.record(id, answer: answer, value: value, at: Date()) else { return false }
-        let keepGoing = guided && next.observations.last?.attempt.finding == nil &&
-            next.snapshot(at: Date()).verdict != .doNotProceed && GuideProgress(next).next != nil
-        commit(next, page: keepGoing ? .overview : .results)
+        commit(next, page: destination(after: next, guided: guided))
         return true
+    }
+
+    func destination(after next: Inspection, guided: Bool) -> Page {
+        guard let last = next.observations.last?.attempt,
+              last.finding == nil, last.outcome != .warning, last.outcome != .fail,
+              !next.stopped, next.snapshot(at: Date()).verdict != .doNotProceed else { return .results }
+        if guided { return GuideProgress(next).next == nil ? .results : .overview }
+        return page
     }
 
     func prepare(skip: Bool) {

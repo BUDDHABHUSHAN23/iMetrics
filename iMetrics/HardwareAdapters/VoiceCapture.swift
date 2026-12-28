@@ -120,6 +120,32 @@ final class VoiceCapture: ObservableObject {
         phase = .ready
     }
 
+    // Three identical 500 Hz pulses with short fades. Digital amplitude is not measured loudness.
+    nonisolated static func speakerPattern() -> AVAudioPCMBuffer? {
+        let rate = 48000
+        let count = rate * 3 / 2
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: Double(rate), channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
+              let channel = buffer.floatChannelData?[0] else { return nil }
+        buffer.frameLength = AVAudioFrameCount(count)
+        for index in 0..<count {
+            let offset = index % (rate / 2)
+            let edge = min(offset, rate / 4 - offset)
+            let gain = min(1, max(0, Double(edge) / 480))
+            channel[index] = Float(0.2 * gain * sin(2 * Double.pi * 500 * Double(offset) / Double(rate)))
+        }
+        return buffer
+    }
+
+    func startSpeaker() {
+        guard !PilotModel.device.simulator, phase == .idle else { return }
+        guard let pattern = Self.speakerPattern() else { note = "Audio unavailable. Try again."; return }
+        note = nil
+        clip = pattern
+        phase = .ready
+        play()
+    }
+
     func play() {
         guard let clip, phase == .ready || phase == .review else { return }
         do {

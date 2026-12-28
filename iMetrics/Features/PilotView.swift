@@ -11,12 +11,15 @@ struct PilotView: View {
     @State private var motion = false
     @State private var voice = false
     @State private var camera = false
+    @State private var connectivity = false
     @State private var power = false
     @State private var showDetails = false
     @State private var showDisplay = false
     @State private var showPlan = false
+    @State private var handover = false
     @State private var walkthrough = false
     @State private var showGuides = false
+    @State private var discardSetup = false
     @State private var deleting = false
     @State private var pdf: PilotPDF?
 
@@ -77,6 +80,7 @@ struct PilotView: View {
         .sheet(isPresented: $biometrics) { BiometryPanel(model: model) }
         .sheet(isPresented: $voice) { VoiceCheck(model: model) }
         .sheet(isPresented: $camera) { CameraCheck(model: model) }
+        .sheet(isPresented: $connectivity) { ConnectivityPanel(model: model) }
         .sheet(isPresented: $power) {
             NavigationStack {
                 ScrollView { DeviceReadings(model: model).pilotSheetContent() }
@@ -102,6 +106,9 @@ struct PilotView: View {
             Text("Review each display separately. Keep the phone in the same position until you finish this check.")
         }
         .sheet(isPresented: $showDisplay) { DisplayGuide(model: model) }
+        .sheet(isPresented: $handover) {
+            if let session = model.session { HandoverGuide(session: session) }
+        }
         .sheet(isPresented: $showPlan) {
             if let session = model.session {
                 ScopeView(report: session.snapshot(at: Date()), session: session)
@@ -142,6 +149,9 @@ struct PilotView: View {
             if model.running && model.hot { model.finish(.unavailable) }
         }
         .sheet(item: $pdf) { preview in DevelopmentPreview(pdf: preview) }
+        .confirmationDialog("Discard setup and device details?", isPresented: $discardSetup, titleVisibility: .visible) {
+            Button("Discard setup", role: .destructive) { model.discardSetup() }
+        }
         .confirmationDialog("Delete this inspection and its attempts?", isPresented: $deleting) {
             Button("Delete inspection", role: .destructive) { model.delete() }
         }
@@ -162,10 +172,14 @@ struct PilotView: View {
                             if let error = model.error {
                                 Text(error)
                                 action("Retry", model.retrySave)
-                            } else if model.busy {
+                            } else if model.busy && model.session == nil {
                                 ProgressView("Updating inspection")
                             } else {
-                                content(page, layout: layout)
+                                content(page, layout: layout).disabled(model.busy)
+                                if page == .consent || page == .safety {
+                                    Button("Discard setup", role: .destructive) { discardSetup = true }
+                                        .frame(minHeight: 44)
+                                }
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -213,6 +227,7 @@ struct PilotView: View {
                 TouchCanvas(retryGaps: model.retryGaps,
                             onPinch: pinchHandler,
                             sample: model.sample, interrupt: { model.finish(.interrupted) })
+                    .accessibilityIdentifier("touch-grid")
                     .accessibilityLabel("Touch grid. Trace every outlined cell.")
                     .accessibilityValue("\(TouchGrid.cells.count - model.cells.count) squares remaining")
                 Button("Stop for safety", role: .destructive) { model.finish(.unavailable, source: .buyer) }
@@ -252,6 +267,15 @@ struct PilotView: View {
         case .home: home(layout)
         case .consent: setup(layout)
         case .safety: preflight(layout)
+        case .firstChecks:
+            if let session = model.session {
+                if model.sameEnvironment && !model.needsConsent && !session.stopped {
+                    FirstChecksView(model: model, session: session, layout: layout,
+                                    startTouch: { chooseScreen(.touch) }, skipTouch: { chooseScreen(.skip) })
+                } else {
+                    inspection(session, results: true, layout: layout)
+                }
+            }
         case .overview, .results:
             if let session = model.session { inspection(session, results: page == .results, layout: layout) }
         }
@@ -276,7 +300,8 @@ struct PilotView: View {
                         } else {
                             let progress = GuideProgress(session)
                             if !blocked, model.sameEnvironment, !model.needsConsent, let next = progress.next {
-                                InstrumentRow(title: "Next · " + next.title, symbol: "bookmark",
+                                let title = PilotModel.resumePage(for: session) == .firstChecks ? FirstChecks(session).title : next.title
+                                InstrumentRow(title: "Next · " + title, symbol: "bookmark",
                                               detail: progress.summary).panel(compact ? 10 : 12)
                             }
                             action("Resume inspection", compact: compact) { open(false) }
@@ -307,7 +332,8 @@ struct PilotView: View {
     }
 
     private func open(_ results: Bool) {
-        model.page = results ? .results : .overview
+        guard let session = model.session else { return }
+        model.page = results ? .results : PilotModel.resumePage(for: session)
         model.tab = .inspect
     }
 
@@ -332,6 +358,8 @@ struct PilotView: View {
                     }.pickerStyle(.segmented)
                 }
             }
+            Text(model.scope == .quick ? "About 5–8 minutes of active checks" : "About 20–30 minutes of active checks")
+                .font(.footnote).foregroundStyle(Theme.muted)
             Divider()
             row("Device & purchase details", "iphone") { showDetails = true }
             if !model.details.summary.isEmpty { Text(model.details.summary).font(.footnote) }
@@ -510,7 +538,9 @@ struct PilotView: View {
         if session.preflight?.buying == true && session.preflight?.ownership == .refused {
             InstrumentRow(title: "Seller refused ownership evidence", symbol: "person.crop.circle.badge.exclamationmark", detail: "Pause payment.", color: .orange).panel()
         }
-        if !stopped && !session.observations.isEmpty {
+        let showFindingsFirst = results || snapshot.verdict == .doNotProceed ||
+            snapshot.attempts.contains { $0.finding != nil || $0.outcome == .warning || $0.outcome == .fail }
+        if showFindingsFirst && !stopped && !session.observations.isEmpty {
             FindingsPanel(report: snapshot)
         }
         if !stopped {
@@ -528,13 +558,13 @@ struct PilotView: View {
                     Spacer()
                     Button("Stop for safety") { model.stopBeforeCapture() }.foregroundStyle(.red).frame(minHeight: 44)
                 }.font(.subheadline.weight(.medium)).frame(minHeight: 44).padding(.horizontal, 8)
-                let reviewed = Set(session.observations.map { $0.attempt.testID }).intersection(["CA-01", "CA-04"]).count
+                let tools = InstrumentProgress(session)
                 let touch = model.dualDisplay ? "Touch check" : session.records.isEmpty ? "Start touch check" : "Retry touch check"
                 VStack(spacing: layout.gap) {
                     layout.checkRow {
                         layout.checkPair {
                             checkTile(layout, "Guided checks", "checklist", progress.summary, Theme.surface) { showGuides = true }
-                            checkTile(layout, "Camera", "camera", reviewed == 0 ? "Rear & front" : "\(reviewed) of 2 recorded", Theme.peach) { camera = true }
+                            checkTile(layout, "Camera", "camera", tools.cameraDetail, Theme.peach) { camera = true }
                         }
                         layout.checkPair {
                             checkTile(layout, "Motion sensors", "gyroscope", session.scope == .full ? "Tilt & rotation" : "Accelerometer", Theme.mint) { motion = true }
@@ -544,17 +574,21 @@ struct PilotView: View {
                     layout.checkRow {
                         layout.checkPair {
                             checkTile(layout, "Display colors", "circle.hexagongrid", model.dualDisplay ? "Outer \(session.viewedPatterns(on: .outer))/6 · Inner \(session.viewedPatterns(on: .inner))/6" : "\(session.viewedPatterns) of 6 viewed", Theme.surface) { chooseScreen(.colors) }
-                            checkTile(layout, "Battery & device", "battery.75percent", "Power & heat", Theme.yellow) { power = true }
+                            checkTile(layout, "Battery & device", "battery.75percent", tools.powerDetail, Theme.yellow) { power = true }
                         }
                         layout.checkPair {
-                            checkTile(layout, touch, "hand.draw", "Trace grid · 90 sec", Theme.lilac) { chooseScreen(.touch) }
-                            checkTile(layout, "Mic & speaker", "waveform", "Record & listen", Theme.peach) { voice = true }
+                            checkTile(layout, touch, "hand.draw", session.scope == .full ? "Pinch & trace · 90 sec" : "Trace grid · 90 sec", Theme.lilac) { chooseScreen(.touch) }
+                            checkTile(layout, "Mic & speaker", "waveform", tools.audioDetail, Theme.peach) { voice = true }
                         }
                     }
                 }
+                checkTile(layout, "Connectivity", "network", tools.connectionDetail, Theme.mint) { connectivity = true }
                 Button("Skip touch check") { chooseScreen(.skip) }.foregroundStyle(Theme.accent).frame(minHeight: 44)
                 if results { touchHistory(session) }
             }
+        }
+        if !showFindingsFirst && !stopped && !session.observations.isEmpty {
+            FindingsPanel(report: snapshot)
         }
         if !session.displayHistory.isEmpty {
             DisclosureGroup("Display observations") {
@@ -605,6 +639,10 @@ struct PilotView: View {
             row("Preview development PDF", "doc.richtext") { pdf = PilotPDF(session: session, at: Date()) }
             Divider()
             row("Review inspection plan", "checklist") { showPlan = true }
+            if Handover.available(for: session, report: snapshot) {
+                Divider()
+                row("Handover guide", "person.2") { handover = true }
+            }
         }.panel()
         Text("Development only · " + session.modelLabel + " · iOS " + session.os)
             .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)

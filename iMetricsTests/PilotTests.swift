@@ -4,8 +4,8 @@ import PDFKit
 @testable import iMetrics
 
 final class PilotTests: XCTestCase {
-    private func pilot() -> Inspection {
-        Inspection(id: UUID(), created: Date(), scope: .quick, secondPhone: false,
+    private func pilot(scope: Scope = .quick) -> Inspection {
+        Inspection(id: UUID(), created: Date(), scope: scope, secondPhone: false,
                    model: "Simulator", os: "17", build: "1", simulator: true)
     }
 
@@ -86,6 +86,46 @@ final class PilotTests: XCTestCase {
         }
     }
 
+    func testBuyerWorksheetStaysSeparateAndFitsLastPage() throws {
+        var session = pilot()
+        session.preflight = Preflight()
+        session.consent = Consent(version: 1, granted: Date())
+        let report = session.snapshot(at: Date())
+        let preview = PilotPDF(session: session, at: Date(), snapshot: report)
+        let pdf = try XCTUnwrap(PDFDocument(data: preview.data))
+        let last = try XCTUnwrap(pdf.page(at: pdf.pageCount - 1)?.string)
+        XCTAssertTrue(last.contains("Handover worksheet"))
+        XCTAssertTrue(last.contains("All items unverified"))
+        for step in Handover.before + Handover.after { XCTAssertTrue(last.contains(step.id), step.id) }
+        XCTAssertTrue(last.contains("Observation date"))
+        XCTAssertFalse(report.handoverConfirmed)
+        XCTAssertEqual(report.tested, 0)
+        XCTAssertNil(DevelopmentFile(preview))
+    }
+
+    func testHandoverExcludesBlockedStoppedAndPersonalInspections() throws {
+        var session = pilot()
+        session.preflight = Preflight()
+        session.consent = Consent(version: 1, granted: Date())
+        func hasGuide() -> Bool {
+            Handover.available(for: session, report: session.snapshot(at: Date()))
+        }
+        XCTAssertTrue(hasGuide())
+        session.preflight?.buying = false
+        XCTAssertFalse(hasGuide())
+        session.preflight?.buying = true
+        session.preflight?.ownership = .refused
+        XCTAssertFalse(hasGuide())
+        session.preflight?.ownership = .presented
+        session.safetyStop = true
+        XCTAssertFalse(hasGuide())
+        session.safetyStop = false
+        XCTAssertTrue(session.record("ID-06", answer: "Confirmed blocked, lost or stolen", at: Date()))
+        XCTAssertFalse(hasGuide())
+        let pdf = try XCTUnwrap(PDFDocument(data: PilotPDF(session: session, at: Date()).data))
+        XCTAssertFalse(pdf.string?.contains("Handover worksheet") == true)
+    }
+
     func testPreviewIsMarkedOnEveryPage() throws {
         let session = Inspection(id: UUID(), created: Date(), scope: .full, secondPhone: true,
                                  model: "Simulator", os: "17", build: "1", simulator: true)
@@ -97,6 +137,38 @@ final class PilotTests: XCTestCase {
             XCTAssertTrue(text.contains("SIMULATOR"))
         }
         XCTAssertTrue(pdf.string?.contains("HO-06") == true)
+    }
+
+    func testPinchRoundTripRemainsUnverified() async throws {
+        let url = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = InspectionStore(url: url)
+        var session = pilot(scope: .full)
+        let observation = PinchObservation(peak: 2, releasedPinch: true)
+        session.pending = Date()
+        session.finish(cells: [2, 5], reason: .interrupted, durationMS: 1500, at: Date(), pinch: observation)
+        try await store.save(InspectionLibrary(active: session))
+        let restored = try await store.load()
+        let record = try XCTUnwrap(restored.active?.records.first)
+        XCTAssertEqual(record.pinch, observation)
+        XCTAssertEqual(record.attempt.outcome, .unverified(.interrupted))
+        XCTAssertTrue(record.summary.contains("Unverified"))
+    }
+
+    func testRejectImpossiblePinchObservations() {
+        var session = pilot(scope: .full)
+        session.pending = Date()
+        session.finish(cells: [1], reason: .interrupted, durationMS: 100, at: Date())
+        for invalid in [PinchObservation(peak: -1), PinchObservation(peak: 1, releasedPinch: true)] {
+            session.records[0].pinch = invalid
+            XCTAssertThrowsError(try InspectionLibrary(active: session).validate())
+        }
+        var quick = pilot()
+        quick.pending = Date()
+        quick.finish(cells: [1], reason: .interrupted, durationMS: 100, at: Date(), pinch: PinchObservation(peak: 1))
+        XCTAssertNil(quick.records[0].pinch)
+        quick.records[0].pinch = PinchObservation(peak: 1)
+        XCTAssertThrowsError(try InspectionLibrary(active: quick).validate())
     }
 
     func testPinchNeedsConcurrentContactsAndBothReleases() {
