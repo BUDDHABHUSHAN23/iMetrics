@@ -298,7 +298,14 @@ final class PilotModel: ObservableObject {
         commit(next, page: response.outcome == .warning ? .results : (page == .afterTouch ? .overview : page))
     }
 
-    func saveObservation(_ id: String, answer: String? = nil, value: Int? = nil, guided: Bool = false) -> Bool {
+    static func permitsAudioAnswer(id: String, answer: String?, reviewedID: String?) -> Bool {
+        guard id == Guide.voice.id || id == Guide.speaker.id else { return true }
+        return answer == "Skip for now" || reviewedID == id
+    }
+
+    func saveObservation(_ id: String, answer: String? = nil, value: Int? = nil,
+                         guided: Bool = false, audio: VoiceCapture? = nil) -> Bool {
+        guard Self.permitsAudioAnswer(id: id, answer: answer, reviewedID: audio?.reviewedID) else { return false }
         guard !busy, !running, active, sameEnvironment, var next = session,
               next.record(id, answer: answer, value: value, at: Date()) else { return false }
         commit(next, page: destination(after: next, guided: guided))

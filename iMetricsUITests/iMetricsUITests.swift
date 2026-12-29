@@ -11,7 +11,7 @@ final class iMetricsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testUnavailableInspection() throws {
+    func testAccountFreeEntry() throws {
         // UI tests must launch the application that they test.
         let app = XCUIApplication()
         app.launchEnvironment["IMETRICS_UI_TEST"] = UUID().uuidString
@@ -20,9 +20,36 @@ final class iMetricsUITests: XCTestCase {
         #if DEBUG
         XCTAssertTrue(app.staticTexts["Check before you buy"].waitForExistence(timeout: 5))
         #else
-        XCTAssertTrue(app.staticTexts["Inspections unavailable"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Before purchase"].waitForExistence(timeout: 5))
         #endif
         XCTAssertFalse(app.buttons["Start Test"].exists)
+    }
+
+    func testManualChecklistSafetyStop() {
+        let app = XCUIApplication()
+        app.launchEnvironment["IMETRICS_UI_TEST"] = UUID().uuidString
+        app.launch()
+        func select(_ name: String) {
+            let button = app.buttons[name]
+            XCTAssertTrue(button.waitForExistence(timeout: 8), name)
+            button.tap()
+        }
+        #if DEBUG
+        select("Settings")
+        select("Manual buyer checklist")
+        #endif
+        select("Before purchase")
+        select("I have permission and see no danger")
+        select("Observed")
+        select("Stop for safety")
+        XCTAssertTrue(app.staticTexts["Stop testing"].waitForExistence(timeout: 6))
+        XCTAssertFalse(app.buttons["Observed"].exists)
+        XCTAssertTrue(app.buttons["Share checklist"].exists)
+        select("Clear and finish")
+        select("Delete notes")
+        select("After reset")
+        select("I have permission and see no danger")
+        XCTAssertTrue(app.staticTexts["Online activation"].waitForExistence(timeout: 6))
     }
 
     #if DEBUG && targetEnvironment(simulator)

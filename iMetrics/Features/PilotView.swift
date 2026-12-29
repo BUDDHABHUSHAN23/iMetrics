@@ -128,6 +128,7 @@ struct PilotView: View {
                         Text("Use Pause or the VoiceOver escape gesture to leave the grid. Skip any step that you cannot complete safely.")
                     }
                     Section("About") {
+                        NavigationLink("Manual buyer checklist") { BuyerChecklistView() }
                         NavigationLink("Welcome tour") { WelcomeView { settings = false } }
                         Text("Catalog v\(Catalog.version) · Registry v\(Registry.version)")
                         Text("Independent inspection pilot. Results cannot establish device authenticity or ownership.")

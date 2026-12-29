@@ -11,6 +11,9 @@ struct PrivacyNotice: View {
                     Text("iMetrics opens the PDFs you select in Files. It keeps the open list in memory and does not upload the PDFs or save copies. Close PDF removes the document from the viewer. Your file provider manages the original.")
                 }
             } else {
+                Section("Manual buyer checklist") {
+                    Text("Checklist answers stay in memory until you leave the checklist or close the app. Sharing sends a text copy to the destination you choose. Clearing answers does not remove those copies.")
+                }
                 #if DEBUG
                 Section("What gets saved") {
                     Text("To resume and review an inspection, iMetrics saves your entries, consent, device model and software version, check outcomes, timestamps and touch grid coverage in protected app storage. Entries can include a price and inspection name.")
@@ -31,8 +34,8 @@ struct PrivacyNotice: View {
                     Text("Opening an external link connects you to that site. Its privacy policy applies to information you enter there. iMetrics does not attach inspection details to those links.")
                 }
                 #else
-                Section("Inspections unavailable") {
-                    Text("This build does not run inspections, request sensor permissions or create reports.")
+                Section("Device access") {
+                    Text("The manual checklist does not access sensors, verify ownership or run automated diagnostics.")
                 }
                 #endif
             }
