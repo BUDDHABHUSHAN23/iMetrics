@@ -3,7 +3,7 @@ import SwiftUI
 
 @MainActor
 final class PilotModel: ObservableObject {
-    enum Page { case home, consent, safety, firstChecks, overview, results }
+    enum Page { case home, consent, safety, firstChecks, afterTouch, overview, results }
     @Published var page = Page.home
     enum Tab { case home, inspect, reports }
     @Published var tab = Tab.home
@@ -156,11 +156,13 @@ final class PilotModel: ObservableObject {
         if inspection.stopped || inspection.preflight?.identity == .mismatch ||
             (inspection.preflight?.buying == true && inspection.preflight?.ownership == .refused) ||
             inspection.snapshot(at: Date()).verdict == .doNotProceed { return .results }
-        guard inspection.consent?.version == 1, inspection.records.isEmpty, inspection.displayHistory.isEmpty,
-              !inspection.observations.contains(where: { $0.attempt.finding != nil }) else { return .overview }
+        guard inspection.consent?.version == 1, inspection.pending == nil, inspection.displayHistory.isEmpty,
+              !inspection.observations.contains(where: { $0.attempt.finding != nil || $0.attempt.outcome == .warning || $0.attempt.outcome == .fail }) else { return .overview }
         let first = FirstChecks(inspection)
         let ids = Set(first.questions.map(\.id))
-        return inspection.observations.allSatisfy { ids.contains($0.attempt.testID) } ? .firstChecks : .overview
+        guard inspection.observations.allSatisfy({ ids.contains($0.attempt.testID) }) else { return .overview }
+        if inspection.records.isEmpty { return .firstChecks }
+        return first.question == nil && !first.questions.isEmpty ? .afterTouch : .overview
     }
 
     var hasSetupDraft: Bool {
@@ -293,7 +295,7 @@ final class PilotModel: ObservableObject {
         guard !hot else { stopForThermalState(); return }
         guard next.recordPattern(pattern, response: response, at: Date()) else { return }
         // Keep the inspection grid in place while reviewing successive colors or screens.
-        commit(next, page: response.outcome == .warning ? .results : page)
+        commit(next, page: response.outcome == .warning ? .results : (page == .afterTouch ? .overview : page))
     }
 
     func saveObservation(_ id: String, answer: String? = nil, value: Int? = nil, guided: Bool = false) -> Bool {
@@ -320,7 +322,7 @@ final class PilotModel: ObservableObject {
         next.pending = Date()
         if skip || hot {
             next.finish(cells: [], reason: hot ? .unavailable : .skipped, durationMS: 0, at: Date())
-            commit(next, page: .results)
+            commit(next, page: Self.resumePage(for: next) == .afterTouch ? .afterTouch : .results)
         } else {
             commit(next, page: .overview, launch: true)
         }
@@ -372,7 +374,7 @@ final class PilotModel: ObservableObject {
         let ms = start.map { Int($0.duration(to: .now) / .milliseconds(1)) }
         start = nil
         next.finish(cells: cells, reason: reason, durationMS: ms, at: Date(), source: source, pinch: pinch)
-        commit(next, page: .results)
+        commit(next, page: Self.resumePage(for: next) == .afterTouch ? .afterTouch : .results)
     }
 }
 #endif

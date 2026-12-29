@@ -9,7 +9,7 @@ struct iMetricsApp: App {
             } else {
                 #if DEBUG
                 if UIDevice.current.userInterfaceIdiom == .phone {
-                    PilotEntry()
+                    PilotView()
                         #if targetEnvironment(simulator)
                         .preferredColorScheme(ProcessInfo.processInfo.environment["IMETRICS_DARK_TEST"] == "1" ? .dark : nil)
                         #endif

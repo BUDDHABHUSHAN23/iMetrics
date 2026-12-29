@@ -14,7 +14,7 @@ struct PrivacyNotice: View {
                 #if DEBUG
                 Section("What gets saved") {
                     Text("To resume and review an inspection, iMetrics saves your entries, consent, device model and software version, check outcomes, timestamps and touch grid coverage in protected app storage. Entries can include a price and inspection name.")
-                    Text("Keep personal names, receipts, serial numbers, IMEIs and passwords out of your entries. The app remembers whether you finished the welcome tour.")
+                    Text("Keep personal names, receipts, serial numbers, IMEIs and passwords out of your entries.")
                 }
                 Section("Optional checks") {
                     Text("Connectivity checks observe the current network route. If a test server is configured, you can request a separate internet check. The displayed server receives your IP address. No inspection data is attached.")
@@ -24,7 +24,7 @@ struct PrivacyNotice: View {
                     Text("Skip any check or stop the inspection. You can review app permissions in iPhone Settings.")
                 }
                 Section("Retention and deletion") {
-                    Text("Inspections stay until you delete them. Use Home for the current inspection, Reports for an archive, or Settings → Delete all inspections. This leaves your welcome preference unchanged.")
+                    Text("Inspections stay until you delete them. Use Home for the current inspection, Reports for an archive, or Settings → Delete all inspections.")
                     Text("Device backups may include app data. Copies you save to Files can sync through your chosen provider. Deleting an inspection does not erase existing backups or exported PDFs.")
                 }
                 Section("External websites") {

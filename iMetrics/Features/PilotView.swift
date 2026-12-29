@@ -276,6 +276,15 @@ struct PilotView: View {
                     inspection(session, results: true, layout: layout)
                 }
             }
+        case .afterTouch:
+            if let session = model.session {
+                if model.sameEnvironment, PilotModel.resumePage(for: session) == .afterTouch,
+                   let last = session.records.last {
+                    touchFollowUp(session, last: last, layout: layout)
+                } else {
+                    inspection(session, results: true, layout: layout)
+                }
+            }
         case .overview, .results:
             if let session = model.session { inspection(session, results: page == .results, layout: layout) }
         }
@@ -300,7 +309,11 @@ struct PilotView: View {
                         } else {
                             let progress = GuideProgress(session)
                             if !blocked, model.sameEnvironment, !model.needsConsent, let next = progress.next {
-                                let title = PilotModel.resumePage(for: session) == .firstChecks ? FirstChecks(session).title : next.title
+                                let title = switch PilotModel.resumePage(for: session) {
+                                case .firstChecks: FirstChecks(session).title
+                                case .afterTouch: "Check display colors"
+                                default: next.title
+                                }
                                 InstrumentRow(title: "Next · " + title, symbol: "bookmark",
                                               detail: progress.summary).panel(compact ? 10 : 12)
                             }
@@ -339,6 +352,11 @@ struct PilotView: View {
 
     private func setup(_ layout: PilotLayout) -> some View {
         let compact = layout.compactLandscape
+        let buying = model.preflight.buying
+        let title = buying ? "Owner permission" : "Check your phone"
+        let instruction = buying ? "Ask the owner before testing. Let them enter their own credentials." :
+            "Start with the screen and frame. You can pause and come back to your answers."
+        let consent = buying ? "I have permission" : "I agree to start"
         let detailsPanel = VStack(alignment: .leading, spacing: compact ? 10 : 14) {
             let pickers = (layout.wide && !compact) ? AnyLayout(HStackLayout(alignment: .top, spacing: layout.gap))
                                                      : AnyLayout(VStackLayout(alignment: .leading, spacing: compact ? 8 : 14))
@@ -361,7 +379,7 @@ struct PilotView: View {
             Text(model.scope == .quick ? "About 5–8 minutes of active checks" : "About 20–30 minutes of active checks")
                 .font(.footnote).foregroundStyle(Theme.muted)
             Divider()
-            row("Device & purchase details", "iphone") { showDetails = true }
+            row(buying ? "Device & purchase details" : "Device details", "iphone") { showDetails = true }
             if !model.details.summary.isEmpty { Text(model.details.summary).font(.footnote) }
         }.panel(compact ? 14 : layout.wide ? 20 : 16)
 
@@ -369,10 +387,10 @@ struct PilotView: View {
             if compact && layout.wide {
                 layout.pair {
                     VStack(alignment: .leading, spacing: 10) {
-                        InstrumentHero(art: .consent, eyebrow: "01  /  Setup", title: "Owner permission",
-                                       detail: "Ask the owner before testing. Let them enter their own credentials.",
+                        InstrumentHero(art: .consent, eyebrow: "01  /  Setup", title: title,
+                                       detail: instruction,
                                        compact: true)
-                        action("I have permission", compact: true, model.grantConsent)
+                        action(consent, compact: true, model.grantConsent)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 10) {
@@ -383,14 +401,14 @@ struct PilotView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
-                InstrumentHero(art: .consent, eyebrow: "01  /  Setup", title: "Owner permission",
-                               detail: "Ask the owner before testing. Let them enter their own credentials.",
+                InstrumentHero(art: .consent, eyebrow: "01  /  Setup", title: title,
+                               detail: instruction,
                                compact: compact)
                 detailsPanel
                 layout.pair {
                     InstrumentRow(title: "Saved on this phone", symbol: "lock.fill",
                                   detail: "Device details, price, consent, answers, times and touch cells. Backups may include these. Delete in Settings.")
-                    action("I have permission", compact: compact, model.grantConsent)
+                    action(consent, compact: compact, model.grantConsent)
                         .frame(maxWidth: layout.wide ? 300 : .infinity)
                 }
             }
@@ -444,7 +462,7 @@ struct PilotView: View {
                                        detail: "If anything seems unsafe, stop here. Do not charge the phone.",
                                        compact: true)
                         actionButtons
-                        identityGroup
+                        if model.preflight.buying { identityGroup }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     dangerList
@@ -456,9 +474,42 @@ struct PilotView: View {
                                compact: compact)
                 layout.pair {
                     dangerList
-                    identityGroup
+                    if model.preflight.buying { identityGroup }
                 }
                 actionButtons
+            }
+        }
+    }
+
+    private func touchFollowUp(_ session: Inspection, last: TouchRecord, layout: PilotLayout) -> some View {
+        VStack(alignment: .leading, spacing: layout.spacing) {
+            HStack {
+                Button("All checks", systemImage: "square.grid.2x2") { model.page = .overview }
+                Spacer()
+                Button("Stop for safety", role: .destructive) { model.stopBeforeCapture() }
+            }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+            layout.pair {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(last.reason == .skipped ? "Touch skipped" : "Touch attempt saved")
+                        .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text(last.summary).font(.headline)
+                    Text("Touch remains unverified. You can try again or move on to the display.")
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18).background(Theme.lilac, in: RoundedRectangle(cornerRadius: Theme.radius))
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Next · Display colors").font(.headline)
+                    Text("Look for spots, lines or uneven color on six solid backgrounds.")
+                    action("Check display colors", compact: layout.compactLandscape) { chooseScreen(.colors) }
+                    Button("Retry touch check") { chooseScreen(.touch) }.frame(maxWidth: .infinity, minHeight: 44)
+                }.panel()
+            }
+            HStack {
+                Button("Pause") { model.switchTab(.home) }
+                Spacer()
+                Button("View results") { model.page = .results }
+            }.frame(minHeight: 44)
+            if session.records.count > 1 || !last.cells.isEmpty {
+                DisclosureGroup("Review touch attempts") { touchHistory(session) }.panel()
             }
         }
     }
@@ -504,6 +555,7 @@ struct PilotView: View {
 
     @ViewBuilder private func inspection(_ session: Inspection, results: Bool, layout: PilotLayout) -> some View {
         let snapshot = session.snapshot(at: Date())
+        let buying = session.preflight?.buying != false
         let stopped = snapshot.verdict == .stop
         let progress = GuideProgress(session)
         let canGuide = model.sameEnvironment && !model.needsConsent && snapshot.verdict != .doNotProceed && !stopped
@@ -516,10 +568,14 @@ struct PilotView: View {
                            detail: "Do not pay. Review the confirmed restriction or external result below.",
                            compact: layout.compactLandscape)
         } else if results {
-            InstrumentHero(art: .pause, eyebrow: "Partial results", title: "Pause before payment",
-                           detail: "Confirm ownership and activation before paying.",
+            InstrumentHero(art: .pause, eyebrow: "Partial results", title: buying ? "Pause before payment" : "Your inspection so far",
+                           detail: buying ? "Confirm ownership and activation before paying." : "Review what you recorded or continue checking your phone.",
                            compact: layout.compactLandscape)
         } else if canGuide, let next = progress.next {
+            if PilotModel.resumePage(for: session) == .firstChecks {
+                Button("Back to first checks", systemImage: "chevron.left") { model.page = .firstChecks }
+                    .frame(minHeight: 44)
+            }
             layout.pair {
                 Text(session.scope.rawValue.capitalized + " · Next · " + next.title)
                     .font(.headline).fixedSize(horizontal: false, vertical: true)
@@ -529,7 +585,7 @@ struct PilotView: View {
             }.padding(layout.compactLandscape ? 12 : 14).background(Theme.lilac, in: RoundedRectangle(cornerRadius: Theme.radius))
         } else {
             InstrumentHero(art: .touch, eyebrow: session.scope.rawValue.capitalized + " inspection",
-                           title: "Inspection overview", detail: "Review unresolved items before paying.",
+                           title: "Inspection overview", detail: buying ? "Review unresolved items before paying." : "Choose a check to continue.",
                            compact: layout.compactLandscape)
         }
         if session.preflight?.identity == .mismatch {
@@ -630,9 +686,11 @@ struct PilotView: View {
                 Text("What needs attention").font(.headline)
                 InstrumentRow(title: session.safetyStop || session.records.last?.stopSource == .buyer || session.observations.last?.attempt.finding == .unsafe ? "Safety concern reported" : "Safety limit reached",
                               symbol: "exclamationmark.triangle.fill", detail: "Active checks are blocked for this session.", color: .red)
-                Divider()
-                InstrumentRow(title: "Ownership and handover", symbol: "person.badge.clock",
-                              detail: "Unverified. Wait to pay until you can confirm both.", color: .orange)
+                if buying {
+                    Divider()
+                    InstrumentRow(title: "Ownership and handover", symbol: "person.badge.clock",
+                                  detail: "Unverified. Wait to pay until you can confirm both.", color: .orange)
+                }
             }.panel()
         }
         VStack(spacing: 8) {

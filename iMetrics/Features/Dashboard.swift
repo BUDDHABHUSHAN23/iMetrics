@@ -121,7 +121,17 @@ struct Dashboard: View {
 
                     VStack(alignment: .leading, spacing: 14) {
                         if !slim {
-                            Text("What you’ll check").font(.title3.bold())
+                            ViewThatFits(in: .horizontal) {
+                                HStack {
+                                    Text("What you’ll check").font(.title3.bold()).fixedSize()
+                                    Spacer()
+                                    safetyButton.fixedSize()
+                                }
+                                VStack(alignment: .leading) {
+                                    Text("What you’ll check").font(.title3.bold())
+                                    safetyButton
+                                }
+                            }
                             VStack(alignment: .leading, spacing: 10) {
                                 InstrumentRow(title: "The phone and the seller", symbol: "person.text.rectangle",
                                               detail: "Compare the listing and check ownership.")
@@ -139,9 +149,7 @@ struct Dashboard: View {
                             }.buttonStyle(.plain).panel(12)
                             .accessibilityLabel("Full inspection")
                             .accessibilityValue("20 to 30 minutes of active checks")
-                            Button { safetyInfo = true } label: {
-                                InstrumentRow(title: "Safety guide", symbol: "shield", chevron: true)
-                            }.buttonStyle(.plain).panel(12)
+                            if slim { safetyButton }
                         }
                         if let last = model.library.history.first {
                             Button { model.switchTab(.reports) } label: {
@@ -176,6 +184,13 @@ struct Dashboard: View {
                 .toolbar { Button("Done") { safetyInfo = false } }
             }.presentationDetents([.medium, .large])
         }
+    }
+
+    private var safetyButton: some View {
+        Button { safetyInfo = true } label: {
+            Label("Safety guide", systemImage: "shield")
+                .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+        }.buttonStyle(.plain)
     }
 
     private func heroText(slim: Bool) -> some View {

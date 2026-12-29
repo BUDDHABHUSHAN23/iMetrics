@@ -43,7 +43,7 @@ struct GuideList: View {
     var body: some View {
         NavigationStack {
             if let session = model.session {
-                let guides = Guide.selected(for: session)
+                let guides = GuideProgress.questions(for: session)
                 let report = session.snapshot(at: Date())
                 let visible = guides.filter { guide in
                     let last = session.observations.last { $0.attempt.testID == guide.id }

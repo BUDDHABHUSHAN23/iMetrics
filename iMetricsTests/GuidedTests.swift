@@ -9,6 +9,40 @@ final class GuidedTests: XCTestCase {
                    os: "17", build: "2", simulator: true, consent: Consent(version: 1, granted: Date()))
     }
 
+    func testPersonalChecksSkipPurchaseQuestionsAndKeepSkippedEvidence() {
+        for scope in [Scope.quick, .full] {
+            var session = makeSession(scope)
+            session.preflight = Preflight(buying: false)
+            XCTAssertEqual(FirstChecks(session).questions.map(\.id), ["PH-01", "PH-02", "PH-03"])
+            XCTAssertFalse(GuideProgress.questions(for: session).contains { $0.group == .identity })
+            XCTAssertTrue(session.record("PH-01", answer: "Skip for now", at: Date()))
+            XCTAssertEqual(FirstChecks(session).question?.id, "PH-02")
+            XCTAssertEqual(FirstChecks(session).skipped, 1)
+            XCTAssertEqual(session.observations.last?.attempt.outcome, .unverified(.skipped))
+        }
+    }
+
+    @MainActor
+    func testTouchFollowUpRequiresOpeningQuestionsAndYieldsToSafety() {
+        for buying in [true, false] {
+            var session = makeSession()
+            session.preflight = Preflight(buying: buying)
+            for question in FirstChecks(session).questions {
+                XCTAssertTrue(session.record(question.id, answer: "Skip for now", at: Date()))
+            }
+            XCTAssertEqual(PilotModel.resumePage(for: session), .firstChecks)
+            session.pending = Date()
+            session.finish(cells: [], reason: .skipped, durationMS: 0, at: Date())
+            XCTAssertEqual(session.records.last?.attempt.outcome, .unverified(.skipped))
+            XCTAssertEqual(PilotModel.resumePage(for: session), .afterTouch)
+            session.pendingPattern = .white
+            XCTAssertTrue(session.recordPattern(.white, response: .clear, at: Date()))
+            XCTAssertEqual(PilotModel.resumePage(for: session), .overview)
+            session.safetyStop = true
+            XCTAssertEqual(PilotModel.resumePage(for: session), .results)
+        }
+    }
+
     func testPowerChecksRequireDeviceAndNeverGrantPass() throws {
         var simulator = makeSession()
         var session = Inspection(id: UUID(), created: Date(), scope: .quick, secondPhone: false,

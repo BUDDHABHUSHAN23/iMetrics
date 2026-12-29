@@ -1,23 +1,6 @@
 #if DEBUG
 import SwiftUI
 
-struct PilotEntry: View {
-    @AppStorage("completedWelcomeV1") private var completed = false
-    @State private var finishedTourTest = false
-
-    var body: some View {
-        let environment = ProcessInfo.processInfo.environment
-        let testing = environment["IMETRICS_UI_TEST"] != nil
-        if testing ? (environment["IMETRICS_TOUR"] == nil || finishedTourTest) : completed {
-            PilotView()
-        } else {
-            WelcomeView {
-                if testing { finishedTourTest = true } else { completed = true }
-            }
-        }
-    }
-}
-
 struct WelcomeView: View {
     let finish: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduced

@@ -25,22 +25,47 @@ final class VoiceSamples: @unchecked Sendable {
         buffer.frameLength += count
     }
 
-    // Provisional retry rule. Compare speech with the first half-second of room noise.
+    // Provisional playback eligibility only. Signal energy cannot establish intelligibility.
     func review() -> AVAudioPCMBuffer? {
         lock.lock()
         defer { lock.unlock() }
         guard buffer.frameLength == buffer.frameCapacity, let samples = buffer.floatChannelData?[0] else { return nil }
-        let size = Int(buffer.frameLength) / 8
-        func rms(_ window: Int) -> Double {
+        // Divide all four seconds into 40 ms windows, including fractional frame boundaries.
+        let frames = Int(buffer.frameLength)
+        var levels = [Double]()
+        levels.reserveCapacity(100)
+        for window in 0..<100 {
+            let range = (window * frames / 100)..<((window + 1) * frames / 100)
             var sum = 0.0
-            for i in window * size..<(window + 1) * size {
-                let v = Double(samples[i])
-                sum += v * v
+            var squares = 0.0
+            var saturated = 0
+            for i in range {
+                let value = Double(samples[i])
+                guard value.isFinite, abs(value) <= 1 else { return nil }
+                if abs(value) >= 0.999 { saturated += 1 }
+                sum += value
+                squares += value * value
             }
-            return sqrt(sum / Double(size))
+            guard saturated * 100 < range.count else { return nil }
+            let mean = sum / Double(range.count)
+            // Remove DC before comparing energy with the quiet first second.
+            levels.append(sqrt(max(0, squares / Double(range.count) - mean * mean)))
         }
-        let levels = (0..<8).map(rms)
-        guard levels.allSatisfy(\.isFinite), levels.dropFirst(2).filter({ $0 > max(0.001, levels[0] * 2) }).count >= 2 else { return nil }
+        let noise = levels.prefix(25).sorted()[18]
+        let threshold = max(0.001, noise * 2)
+        var activeWindows = 0
+        var consecutive = 0
+        var longest = 0
+        for level in levels.dropFirst(25) {
+            if level > threshold {
+                activeWindows += 1
+                consecutive += 1
+                longest = max(longest, consecutive)
+            } else {
+                consecutive = 0
+            }
+        }
+        guard activeWindows >= 10, longest >= 3 else { return nil }
         return buffer
     }
 }
@@ -115,7 +140,7 @@ final class VoiceCapture: ObservableObject {
     private func finish(_ samples: VoiceSamples) {
         guard builtIn, phase == .speak else { stop("Audio route changed. Retry."); return }
         releaseAudio()
-        guard let buffer = samples.review() else { stop("No clear change from room noise. Retry in a quiet place."); return }
+        guard let buffer = samples.review() else { stop("Recording unclear or incomplete. Retry in a quiet place and speak at a normal volume."); return }
         clip = buffer
         phase = .ready
     }

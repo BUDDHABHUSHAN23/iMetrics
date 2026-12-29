@@ -18,11 +18,7 @@ final class iMetricsUITests: XCTestCase {
         app.launch()
 
         #if DEBUG
-        #if DEBUG
         XCTAssertTrue(app.staticTexts["Check before you buy"].waitForExistence(timeout: 5))
-        #else
-        XCTAssertTrue(app.staticTexts["Inspect this iPhone"].waitForExistence(timeout: 5))
-        #endif
         #else
         XCTAssertTrue(app.staticTexts["Inspections unavailable"].waitForExistence(timeout: 5))
         #endif
@@ -75,7 +71,27 @@ final class iMetricsUITests: XCTestCase {
         tap("Start touch check", app)
         if duo { tap("Outer display", app) }
         tap("Pause", app)
-        XCTAssertTrue(app.staticTexts["Touch attempts"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["Touch attempt saved"].waitForExistence(timeout: 6))
+        capture("TouchFollowUp", app)
+        tap("Pause", app)
+        tap("Resume inspection", app)
+        openScreenCheck("Check display colors", app)
+        XCTAssertTrue(app.buttons["Show white"].waitForExistence(timeout: 6))
+    }
+
+    func testPersonalInspectionReturnsFromTools() {
+        let app = XCUIApplication()
+        app.launchEnvironment["IMETRICS_UI_TEST"] = UUID().uuidString
+        app.launch()
+        tap("Start quick inspection", app)
+        tap("My phone", app)
+        tap("I agree to start", app)
+        tap("No danger observed", app)
+        tap("All checks", app)
+        tap("Back to first checks", app)
+        XCTAssertTrue(app.staticTexts["How does the screen look?"].waitForExistence(timeout: 6))
+        tap("Skip for now", app)
+        XCTAssertTrue(app.staticTexts["Is the back glass intact?"].waitForExistence(timeout: 6))
     }
 
     func testFirstCheckMismatchOpensReview() {
@@ -162,8 +178,15 @@ final class iMetricsUITests: XCTestCase {
     func testWelcomeAndMotion() {
         let app = XCUIApplication()
         app.launchEnvironment["IMETRICS_UI_TEST"] = UUID().uuidString
-        app.launchEnvironment["IMETRICS_TOUR"] = "1"
         app.launch()
+        XCTAssertTrue(app.buttons["Safety guide"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["Safety guide"].isHittable)
+        capture("Home", app)
+        tap("Safety guide", app)
+        XCTAssertTrue(app.staticTexts["Check first"].waitForExistence(timeout: 6))
+        tap("Done", app)
+        tap("Settings", app)
+        tap("Welcome tour", app)
         XCTAssertTrue(app.staticTexts["Welcome to iMetrics"].waitForExistence(timeout: 5))
         capture("Welcome", app)
         tap("Continue", app)

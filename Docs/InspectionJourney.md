@@ -6,14 +6,18 @@ The Debug pilot helps a buyer answer three questions at each step. What am I che
 
 | Starting point | Buyer action | Where the app returns |
 |---|---|---|
-| Welcome | Finish or skip the tour | Home, with Quick and Full plan choices |
+| Launch | Start Quick or choose Full on Home | Setup. The optional Welcome tour is in Settings |
 | Home | Choose a plan | Owner permission, purpose and optional details |
 | Setup | Choose a trusted Wi-Fi network or second phone as available equipment | The same setup screen with the selections retained |
 | Setup or Safety | Open Home or Reports, then tap Inspect or Continue setup | The same step with the same draft while the app remains open |
 | Safety | Switch plans from Home | Owner permission again, retaining the entered details |
 | Setup or Safety | Confirm Discard setup | Home, with the draft cleared |
 | Safety | Report a hazard | Results, with active checks blocked |
-| Safety | Confirm no danger observed | Saved inspection with guided checks and individual tools |
+| Safety | Confirm no danger observed | Saved inspection with the first question or review of an existing concern |
+| Buying | Compare listing, ask for ownership evidence and inspect glass | Touch introduction. A warning opens review |
+| My phone | Inspect front, back and frame | Touch introduction. The guide omits purchase identity questions |
+| Opening questions | Open All checks, then Back to first checks | First unanswered question until other checks are recorded. Skips stay unverified |
+| Touch after opening questions | Pause, finish or skip | Saved coverage remains unverified. Retry touch, check display colors or review results. Safety stops take priority |
 | Inspect | Pause the walkthrough | Continue guided checks opens the first unanswered question. Revisit skips under Guided checks → Skipped |
 | Device checks | Save a routine observation | The current page stays open. A warning or safety stop opens Results |
 | Camera | Return after reviewing a lens | The picker starts on the next unreviewed physical lens. Main rear always starts with the near shot |

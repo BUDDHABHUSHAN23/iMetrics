@@ -36,7 +36,7 @@ struct FirstChecks {
 
     var instruction: String {
         switch question?.id {
-        case "ID-01": "Open Settings → General → About. Compare Model Name and Capacity with the listing, then return here."
+        case "ID-01": "Open Settings → General → About. Compare Model Name, Capacity and iOS Version with the listing, then return here."
         case "ID-04": "Ask for the receipt and evidence the seller can transfer this phone. Keep personal details private."
         case "PH-01": "Tilt the phone toward the light. Look for chips, cracks or glass lifting away from the frame."
         default: question?.instruction ?? "Trace every square with your finger. You can pause at any time. A missed square alone doesn’t prove a fault."
