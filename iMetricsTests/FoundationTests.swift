@@ -2,6 +2,24 @@ import XCTest
 @testable import iMetrics
 
 final class FoundationTests: XCTestCase {
+    func testManualNotesStaySeparateAndSafetyLocksAnswers() {
+        var notes = BuyerChecklist(handover: false)
+        notes.record(.observed, for: "HO-03")
+        XCTAssertTrue(notes.answers.isEmpty)
+        notes.record(.concern, for: "ID-01")
+        notes.record(.skipped, for: "ID-04")
+        XCTAssertEqual(notes.summary, "1 to review · 6 not checked")
+        notes.stop()
+        notes.record(.observed, for: "ID-01")
+        XCTAssertTrue(notes.export.contains("STOP"))
+        XCTAssertTrue(notes.export.contains("Needs review"))
+        XCTAssertFalse(notes.export.contains("HO-03"))
+        let handover = BuyerChecklist(handover: true)
+        XCTAssertTrue(handover.export.contains("HO-03"))
+        XCTAssertFalse(handover.export.contains("ID-01"))
+        XCTAssertTrue(handover.export.contains("unverified"))
+    }
+
     let now = Date(timeIntervalSince1970: 100)
     let plan = InspectionPlan(scope: .quick, identifier: "iPhone15,4", osMajor: 17, hasSecondPhone: true)
 

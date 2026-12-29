@@ -1,4 +1,3 @@
-#if DEBUG
 import Foundation
 
 /// A manual record travels with the buyer. It never contributes diagnostic attempts.
@@ -34,11 +33,12 @@ enum Handover {
              "Confirm disclosed condition, price, receipt, return window and handover. Keep paperwork private. Leave unresolved items open.")
     ]
 
+    #if DEBUG
     static func available(for session: Inspection, report: ReportSnapshot) -> Bool {
         guard let preflight = session.preflight else { return false }
         return preflight.buying && session.consent?.version == 1 && !session.stopped &&
             report.sessionID == session.id && report.verdict != .stop && report.verdict != .doNotProceed &&
             preflight.ownership != .refused && preflight.identity != .mismatch
     }
+    #endif
 }
-#endif
