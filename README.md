@@ -1,37 +1,56 @@
 # iMetrics
 
-iMetrics is a SwiftUI iOS app for checking common iPhone hardware and system features from one place. Its home screen presents diagnostic checks in a grid and shows a status icon after a check has been completed.
+Native, local-first iPhone pre-purchase inspection app in development. **No validated hardware diagnostics or buyer reports are enabled.**
 
-## Requirements
+Open `iMetrics.xcodeproj`, choose the iMetrics scheme and an iOS 17+ destination. Use Product → Test for XCTest. Review signing before installing on an authorized phone.
 
-- Xcode
-- iOS 18.5 or later (the project deployment target is 18.5)
-- An iPhone for hardware checks; some screens can also be previewed or run in the Simulator
+- Debug on iPhone includes a [development inspection pilot](M1-Pilot.md). Home offers Quick and Full plans. Inspect includes consent, device details, safety preflight, up to 34 guided checks depending on model, plan and second phone availability, six display colors, touch capture, pause, retry and resume. Archive from Home to browse, search and review partial snapshots in Reports. PDF previews are marked development-only. Touch coverage always remains unverified. Simulator input is for UI development only.
+- After permission and safety preflight, Buying starts with the listing, ownership evidence and front glass. My phone starts with the front, back and frame. Try touch next or open **All checks** for nine tools. Guided checks, Camera, Motion sensors, Biometric check, Display colors, Battery & device, Touch, Mic & speaker and Connectivity have separate entry points. The larger catalog includes planned items. A tile does not imply a verified hardware result.
+- [Inspection journey](Docs/InspectionJourney.md) covers switching tabs, returning from Settings and resuming after interruptions. Setup drafts last until the app closes or the draft is discarded. Completed safety preflight creates a saved inspection.
+- **Connectivity** shows Wi-Fi and cellular route observations on a physical iPhone. Select Trusted Wi-Fi during setup for the Wi-Fi check. Internet requests are optional and disabled without a configured test server. A route or response does not establish hardware health.
+- In Debug on a physical phone, choose **Camera** to compare near and far rear photos or review a front photo. Choose Ultra Wide when available. Full also offers physical Telephoto on supported phones. Choose **Mic & speaker** to record a short phrase and listen back, or select Speaker to play three low-level tones without microphone access. Only buyer responses and timing enter the inspection. Both tools discard media on exit.
+- For earpiece, proximity, call and SMS guidance, select a second phone in Device & purchase details. Full also includes speakerphone. Place calls manually with consent. iMetrics never initiates or records calls.
+- Choose **Start guided checks** to see one question at a time. Pause at any point. Home shows the next question after a restart. Use **Guided checks → Skipped** to revisit a skip. Response counts include skips and are separate from evaluated hardware coverage.
+- Open the optional tour from Settings → Welcome tour. After safety preflight, use Motion sensors for a five-second reading or Read device status for a battery, thermal and haptic capability snapshot. These development tools require physical hardware and never mark a check passed.
+- On an iPhone in Debug, open **Battery & device** to request two haptic taps or watch for wired charging. Select a cable and charger during setup. Start unplugged and off wireless power, then connect within 30 seconds. A positive buyer observation stays unverified.
+- Biometric check lets the owner check Face ID or Touch ID availability and explicitly start a biometric-only challenge. The result stays in the preview and cannot confirm ownership or buyer enrollment.
+- Release keeps inspections unavailable pending validation. iPad opens read-only PDFs from Files and has no diagnostic entry point.
+- In eligible buying sessions, open **Handover guide** near the bottom of Inspect. The final PDF page is a blank manual worksheet for the buyer to keep outside the phone. The app cannot erase a device, establish continuity across a reset or mark handover as verified.
+- On a physical iPhone in Debug, open Preview development PDF and review the copy before saving to Files with permission. The PDF omits the private name, asking price and buyer-entered device details. The document remains unsigned and development-only. Simulator previews cannot be exported through this flow.
+- On iPad, use Open PDF (⌘O) and Close PDF (⌘W). The viewer keeps up to five documents open in memory and accepts unlocked PDFs up to 10 MB and 100 pages. The original stays in Files.
+- App icons use the four-bar mark from BrandHeader. Regenerate all appearances on macOS with `swift Tools/RenderIcons.swift`.
+- The earlier SwiftUI experiments live under `iMetricsTests/Legacy` outside the app target.
 
-## Run the app
+Read the [SRS](iMetrics_Software_Requirements_Specification.md) and [initial repository audit](M0-Audit.md) for requirements and the baseline.
 
-1. Clone this repository and open `iMetrics.xcodeproj` in Xcode.
-2. Select the `iMetrics` scheme.
-3. Choose an iPhone or iOS Simulator destination.
-4. Build and run the app.
+## Interface preview
 
-The microphone check needs microphone and Speech Recognition access. iOS will ask for permission when the check is opened.
+The development pilot uses original line illustrations and a pastel layout inspired by [Bogdan Nikitin’s mobile design for Nixtio](https://dribbble.com/shots/24175254-Mental-Health-Mobile-App). The dots show evaluated checks in the selected scope. A filled dot can represent a warning, failure or pass.
 
-## Available checks
+| First buyer question | Touch after a skipped question |
+|---|---|
+| ![Compare the listing](Docs/Preview/FirstQuestion.png) | ![Touch instructions and skip count](Docs/Preview/TouchIntro.png) |
 
-The app lists 45 diagnostic checks. The following entries currently open implemented test screens:
+| Duo landscape · Resume an inspection | Duo landscape · Choose a check |
+|---|---|
+| ![Active plan and coverage](Docs/Preview/DuoLandscapeLeftActiveHome.png) | ![Scrollable checks above the dock](Docs/Preview/DuoLandscapeGrid.png) |
 
-- **Multi-touch** — displays active touch points so multiple fingers can be checked.
-- **Brightness** — raises brightness, then lets you adjust it and record Pass or Fail. The original brightness is restored when the screen closes.
-- **Flashlight** — turns on the torch briefly and asks whether it worked.
-- **Volume Buttons** — observes volume changes and asks you to press both physical volume buttons.
-- **Microphone** — records speech and checks whether Speech Recognition can transcribe the displayed sentence.
-- **Battery Health, Wired Charging, Wireless Charging** — these three entries share a battery status screen showing battery level, charging state, charging type, Low Power Mode, and thermal state.
+| Welcome | Safety details after scrolling |
+|---|---|
+| ![Optional tour](Docs/Preview/Welcome.png) | ![Final controls above dock](Docs/Preview/StopScrolled.png) |
 
-The battery screen reports the information available through iOS; it does not read maximum battery capacity or distinguish wired charging from wireless charging. The multi-touch screen visualizes touches but does not currently offer a Pass/Fail control.
+| Home | Permission | Safety | Stopped | Dark mode |
+|---|---|---|---|---|
+| ![Home](Docs/Preview/Home.png) | ![Permission](Docs/Preview/Setup.png) | ![Preflight](Docs/Preview/Safety.png) | ![Safety stop](Docs/Preview/Stop.png) | ![Dark mode](Docs/Preview/DarkStop.png) |
 
-The other 37 listed checks currently open a “Test view not implemented” placeholder. They include display and rotation, speakers and headphones, vibration, cameras and flash, connectivity, sensors, buttons, biometrics, SIM and carrier, location and NFC, storage and performance, and charging port checks.
+| Compare models | Device details | Inspection | Guided checks |
+|---|---|---|---|
+| ![Profile](Docs/Preview/DeviceProfile.png) | ![Device](Docs/Preview/Device.png) | ![Overview](Docs/Preview/Overview.png) | ![Guides](Docs/Preview/Guides.png) |
 
-## Tests
+| First question | Saved response and next question |
+|---|---|
+| ![Walkthrough](Docs/Preview/Walkthrough.png) | ![Progress](Docs/Preview/Progress.png) |
 
-The project contains unit and UI test targets in `iMetricsTests` and `iMetricsUITests`. Run them from Xcode with **Product → Test** after selecting a test destination.
+Captured on iPhone 17e Simulator. The safety stop is a user-reported concern in a UI test. No hardware was evaluated.
+
+See the [App Review checklist](AppReview.md) for privacy, device testing and submission blockers.
