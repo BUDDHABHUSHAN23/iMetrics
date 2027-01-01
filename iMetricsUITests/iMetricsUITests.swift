@@ -620,6 +620,8 @@ final class iMetricsUITests: XCTestCase {
         tap("Show gray", app)
         let pattern = app.descendants(matching: .any)["Close gray pattern"].firstMatch
         XCTAssertTrue(pattern.waitForExistence(timeout: 6))
+        assertFullWindow(pattern, app)
+        capture("FullGray", app)
         pattern.tap()
         tap("No issue seen", app)
         tap("Done", app)
@@ -718,6 +720,8 @@ final class iMetricsUITests: XCTestCase {
         tap("Show white", app)
         let pattern = app.descendants(matching: .any)["Close white pattern"].firstMatch
         XCTAssertTrue(pattern.waitForExistence(timeout: 6))
+        assertFullWindow(pattern, app)
+        capture("FullWhite", app)
         pattern.tap()
         tap("Lines or flicker", app)
         tap("Done", app)
@@ -959,6 +963,33 @@ final class iMetricsUITests: XCTestCase {
         tap("All checks", app)
         openScreenCheck("Start touch check", app)
         return app
+    }
+
+    private func assertFullWindow(_ element: XCUIElement, _ app: XCUIApplication) {
+        let frame = element.frame
+        XCTAssertEqual(frame.minX, app.frame.minX, accuracy: 1)
+        XCTAssertEqual(frame.minY, app.frame.minY, accuracy: 1)
+        XCTAssertEqual(frame.maxX, app.frame.maxX, accuracy: 1)
+        XCTAssertEqual(frame.maxY, app.frame.maxY, accuracy: 1)
+    }
+
+    func testEdgeToEdgeTouch() {
+        let app = startFullTouch()
+        let grid = app.descendants(matching: .any)["touch-grid"].firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout: 6))
+        assertFullWindow(grid, app)
+        let move = app.buttons["Move controls"]
+        XCTAssertTrue(move.waitForExistence(timeout: 6))
+        for x in [0.025, 0.975] {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.96)).tap()
+        move.tap()
+        XCTAssertGreaterThan(move.frame.midY, app.frame.midY)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.05)).tap()
+        XCTAssertEqual(grid.value as? String, "108 squares remaining")
+        capture("FullGrid", app)
+        tap("Pause", app)
     }
 
     func testFullTouchPinch() {
