@@ -762,6 +762,10 @@ final class iMetricsUITests: XCTestCase {
         tap("Full", app)
         tap("Device & purchase details", app)
         XCTAssertTrue(pad.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.switches["Connected Bluetooth LE accessory"].exists)
+        #if !IMETRICS_MANAGED
+        XCTAssertFalse(app.switches["NFC test tag (NDEF)"].exists)
+        #endif
         XCTAssertEqual(pad.value as? String, "0")
         pad.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertEqual(pad.value as? String, "1")
